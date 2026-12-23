@@ -1,0 +1,9 @@
+# OFFLINE CANDIDATE ONLY. No authorization to flash this partition table.
+# Original entries and offsets retained; add isolated empty flash area for M17.
+# Name,Type,SubType,Offset,Size,Flags
+nvs,data,nvs,0x9000,0x6000,
+phy_init,data,phy,0xf000,0x1000,
+m14o_archive,data,0x40,0x10000,0x100000,
+mn7_candidate,app,factory,0x110000,0x200000,
+model,data,spiffs,0x310000,0x300000,
+m17safe,data,nvs,0x610000,0x10000,
