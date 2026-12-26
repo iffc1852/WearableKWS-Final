@@ -1,6 +1,6 @@
 # B｜教師使用 Codex 的四段操作指令
 
-選用工具。無須 Codex 的路線見 [Windows 建置](docs/WINDOWS.md)。教師先自行下載 ZIP 或取得私人倉庫讀取權。只開啟交接根目錄，勿掛載私密設定目錄。先安裝 [Windows 版 Codex](https://openai.com/codex/) 並以教師自己的帳號登入，選擇本機專案資料夾。也可依 [CLI 說明](https://developers.openai.com/codex/cli/) 安裝 Node.js LTS 後在 ESP-IDF PowerShell 執行：
+選用工具。無須 Codex 的路線見 [Windows 建置](docs/WINDOWS.md)。教師先自行下載 ZIP 或從 GitHub 複製公開倉庫。只開啟交接根目錄，勿掛載私密設定目錄。先安裝 [Windows 版 Codex](https://openai.com/codex/) 並以教師自己的帳號登入，選擇本機專案資料夾。也可依 [CLI 說明](https://developers.openai.com/codex/cli/) 安裝 Node.js LTS 後在 ESP-IDF PowerShell 執行：
 
 ```powershell
 npm install -g @openai/codex

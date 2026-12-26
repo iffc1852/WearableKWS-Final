@@ -85,7 +85,7 @@ if($LASTEXITCODE){throw 'Do not boot'}
 
 ## 5　正常啟動與驗收
 
-1. 核對驗證通過才正常重新上電或使用板卡的 Reset，不按住 BOOT。重新確認 COM。開啟 `python -m serial.tools.miniterm $Port 115200 --dtr 0 --rts 0`，Ctrl+] 離開。USB 重新列舉可能漏掉開機訊息，缺資料不能算通過。
+1. 核對驗證通過才正常重新上電或使用板卡的 Reset，不按住 BOOT。重新確認 COM。開啟 `python -m serial.tools.miniterm --dtr 0 --rts 0 $Port 115200`，Ctrl+] 離開。USB 重新列舉可能漏掉開機訊息，缺資料不能算通過。
 2. 先離網。查看 WK_M15_BOOT、WK_M15_PSRAM、WK_M15_COMMAND 1/2/3 各 rc=0、WK_M15_READY pdm=1 afe=1 multinet=1。至少 60 秒內 WK_M15_RES 的 captured/fed/fetched 持續增加，queue_drop、dma_ovf、infer_errors 不持續上升，無 WDT 或重啟。
 3. 安靜 30 秒後依序說 STOP、YES、HELP，各一次，間隔 5 秒以上。核對 WK_M15_EVENT 的 command_id、accepted 和額外結果。再各做兩輪，不刪漏判。只記時刻、預期詞、輸出、錯詞、漏判，不錄音。
 4. WITH-CONFIG 需見 WK_M17_RESTORE configured=1。取得教師同意向自己的私人聊天室實際發送後才開熱點。確認 WK_M17_WIFI_GOT_IP dhcp=1、WK_M17_SNTP_SYNC authoritative=1。每詞一次，分別記錄 WK_M18_LIVE_RESULT 的 http=200、message_id_present=1 及手機實收詞與時間。第三筆或非預期通知即關熱點。2 秒冷卻無硬上限，若必須保證上限則保持離線。

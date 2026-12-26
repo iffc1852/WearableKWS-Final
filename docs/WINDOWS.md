@@ -8,7 +8,7 @@
 
 ## 取得來源與工具
 
-1. 拿到 WearableKWS_Teacher_Handoff.zip 後解壓，將含 README.md、English_Stable 和 firmware 的那層放在 C:\KWS。ZIP 不需要登入學生帳號。若教師已獲私人倉庫讀取權也可用自己的帳號執行 `git clone https://github.com/iffc1852/WearableKWS-Final.git C:\KWS`。兩種方式擇一。
+1. 拿到 WearableKWS_Teacher_Handoff.zip 後解壓，將含 README.md、English_Stable 和 firmware 的那層放在 C:\KWS。ZIP 不需要登入學生帳號。也可從公開倉庫取得原始碼，執行 `git -c core.autocrlf=false clone https://github.com/iffc1852/WearableKWS-Final.git C:\KWS`。兩種方式擇一。
 2. 依 [Espressif Windows 安裝指南](https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32s3/get-started/windows-setup.html) 安裝 v5.5.6 及 ESP32-S3 工具、Python 環境。若安裝器不提供此版本，先安裝 Git 和 Python，再於空目錄執行下列替代步驟。不要任意改版或關閉安全政策。
 
 ```powershell
