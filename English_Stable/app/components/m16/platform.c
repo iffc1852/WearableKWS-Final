@@ -11,6 +11,10 @@
 #include "m17_demo_once.h"
 #include "m17_auto_policy.h"
 #include "m18_notice.h"
+#include "m19_notify_policy.h"
+#ifndef M19_DIAG_NO_TELEGRAM
+#define M19_DIAG_NO_TELEGRAM 1
+#endif
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -81,7 +85,7 @@ int m16_submit(unsigned command,float probability,uint64_t seq,uint64_t uptime,u
  uint64_t began=(uint64_t)esp_timer_get_time();m16_input in={command,probability,seq,uptime,samples,began};
  /* Candidate A LIVE_ONLY: never append new Raw/Notify to legacy journals. */
  /* A disconnected detection is never queued for later reconnect replay. */
- if(command>=1&&command<=3&&isfinite(probability)&&probability>=0&&probability<=1&&
+ if(m19_notify_admit(command,probability,M19_DIAG_NO_TELEGRAM)&&
     auto_queue&&m16_configured()&&cfg.telegram&&
     atomic_load(&online)&&atomic_load(&time_authoritative)&&
     xQueueSend(auto_queue,&in,0)!=pdTRUE)atomic_fetch_add(&auto_candidate_drop,1);
@@ -121,7 +125,7 @@ static void wifi_poll(void){
 typedef struct {esp_http_client_handle_t client;char url[256];int64_t deadline;} native;
 static int remaining(native *n){int64_t us=n->deadline-esp_timer_get_time();return us<=0?0:(int)(us/1000)+1;}
 static int send_ready(void){
- if(M17_OUTBOUND_DISABLED||atomic_load(&storage_state)!=1)return 0;
+ if(M19_DIAG_NO_TELEGRAM||M17_OUTBOUND_DISABLED||atomic_load(&storage_state)!=1)return 0;
  if(!m16_configured()||!cfg.telegram||!atomic_load(&online)||!atomic_load(&time_authoritative))return 0;
  int64_t anchor=m16_time_at(now_ms());struct timeval tv;gettimeofday(&tv,NULL);int64_t system=(int64_t)tv.tv_sec*1000+tv.tv_usec/1000;
  return anchor>=0&&llabs(system-anchor)<5000;
@@ -178,6 +182,7 @@ static void demo_console_task(void *arg){(void)arg;
  vTaskDelete(NULL);
 }
 static int open_io(void *v,unsigned stage,const char *content,size_t bytes){native *n=v;
+ if(M19_DIAG_NO_TELEGRAM){(void)n;(void)stage;(void)content;(void)bytes;return -1;}
  if(stage!=1||!((atomic_load(&demo_transmitting)||atomic_load(&auto_transmitting))?
       demo_network_ready():send_ready())||bytes>INT32_MAX||remaining(n)<1)return -1;
  int used=snprintf(n->url,sizeof(n->url),"https://api.telegram.org/bot%s/sendMessage",cfg.token);if(used<0||(size_t)used>=sizeof(n->url))return -1;
@@ -219,7 +224,8 @@ static void network_task(void *arg){(void)arg;for(;;){
     int64_t utc_ms=(int64_t)tv.tv_sec*1000+tv.tv_usec/1000;
     int64_t anchor=m16_time_at(current_ms);
     if(utc_ms<1704067200000LL||utc_ms>4102444800000LL||anchor<0||llabs(utc_ms-anchor)>=5000)continue;
-     m18_notice_event event={.word=(m18_word)detected.command,
+     /* M18 IDs 4..6 are reserved for Chinese; M19 English IDs 4..20 map to 7..23. */
+     m18_notice_event event={.word=m19_notice_word(detected.command),
        .utterance_id=detected.native_seq,.monotonic_us=detected.queued_us,
        .time_trusted=1,.utc_ms=utc_ms-(int64_t)(age/1000),
        .native_score_valid=isfinite(detected.probability)&&detected.probability>=0&&detected.probability<=1,
@@ -311,7 +317,7 @@ int m16_start(void){
  input_queue=xQueueCreate(32,sizeof(m16_input));work_queue=xQueueCreate(1,sizeof(m16_work));result_queue=xQueueCreate(1,sizeof(completed));
  auto_queue=xQueueCreate(4,sizeof(m16_input));
  if(!input_queue||!work_queue||!result_queue)return -1;
- if(xTaskCreatePinnedToCore(store_task,"m16_store",8192,NULL,2,NULL,1)!=pdPASS||xTaskCreatePinnedToCore(network_task,"m16_network",8192,NULL,1,NULL,1)!=pdPASS)return -2;
+ if(xTaskCreatePinnedToCore(store_task,"m16_store",8192,NULL,2,NULL,1)!=pdPASS||xTaskCreatePinnedToCore(network_task,"m16_network",12288,NULL,1,NULL,1)!=pdPASS)return -2;
  #if !M16_LOCAL_ONLY
  if(demo_operator_proof_available()&&xTaskCreatePinnedToCore(demo_console_task,"m17_demo_console",4096,NULL,1,NULL,1)!=pdPASS)
   printf("WK_M17_DEMO_UNAVAILABLE reason=task\n");

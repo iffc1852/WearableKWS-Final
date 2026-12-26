@@ -1,11 +1,6 @@
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
-/* During capture backlog, process at most two MN frames between idle ticks.
- * Never change AFE credit or bypass the producer's bounded wait. */
-static inline bool flow_detect_delay(unsigned queued,uint64_t seq){
- return queued<2u || (seq&1u)==0;
-}
 enum {FLOW_READY=0,FLOW_WAIT_CREDIT=1,FLOW_YIELD=2};
 typedef struct {unsigned burst;bool catchup;} flow_gate;
 /* Pipeline accounting limit, NOT a measurement of private AFE Ring occupancy. */

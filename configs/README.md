@@ -1,6 +1,6 @@
 # 教師自備設定｜不使用學生的帳號或憑證
 
-只做英文收音時直接跳過本頁。控制板的 m17safe 沒有設定時，背景設定工作可能顯示 pop_missing。主程式另行啟動收音，請看 READY 及計數。不要嘗試以學生的 PoP 或 Seed 補齊。
+M19 Family20 沿用 m17safe 格式。設定與 M18 備用版的結構、校驗及載入邏輯相同；不代表可用整個映像覆蓋已使用的板。20 詞均可能出站，包括不當用語。只做英文收音時直接跳過本頁。控制板的 m17safe 沒有設定時，背景設定工作可能顯示 pop_missing。主程式另行啟動收音，請看 READY 及計數。不要嘗試以學生的 PoP 或 Seed 補齊。
 
 ## 取得自己的測試資料
 
@@ -41,7 +41,7 @@ exit()
 
 ## 只在教師電腦製作新板專用映像
 
-本工具依 m17_policy.h、m17_policy.c 和 m17_softap.c 整理，未在實機驗證。格式為小端 272 bytes，magic 0x4D313743，FNV-1a 校驗範圍從位移 8 開始，UTC 毫秒位移 264。NVS 中只有 m17cfg_v1/active，沒有 rot_sel、seed_try、歷史事件或配額。執行前校正電腦時鐘。以下在 ESP-IDF PowerShell 執行，資料夾必須在倉庫外、未同步、受限存取，建議使用磁碟加密。
+本工具依 [Family20 設定定義](../English_Stable/app/components/m16/m17_policy.h)、m17_policy.c 和 m17_softap.c 整理，未在實機驗證。格式為小端 272 bytes，magic 0x4D313743，FNV-1a 校驗範圍從位移 8 開始，UTC 毫秒位移 264。NVS 中只有 m17cfg_v1/active，沒有 rot_sel、seed_try、歷史事件或配額。執行前校正電腦時鐘。以下在 ESP-IDF PowerShell 執行，資料夾必須在倉庫外、未同步、受限存取，建議使用磁碟加密。
 
 ```powershell
 $Private=Join-Path $env:LOCALAPPDATA 'WearableKWS-Private'
@@ -56,6 +56,6 @@ python "$Root\configs\prepare_new_board.py"
 if($LASTEXITCODE){throw 'No verified settings image'}
 ```
 
-依序輸入 SSID、密碼、測試 Token 及私人 Chat ID，輸入時均不回顯。工具只呼叫 IDF 的 [NVS 產生器](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/storage/nvs_partition_gen.html) 生成 65,536 bytes，不開 COM。成功僅證明檔案結構基本檢查通過。沒有線上驗證。
+先輸入 FAMILY20 確認新板用途，再依序輸入 SSID、密碼、測試 Token 及私人 Chat ID，輸入時均不回顯。工具只呼叫 IDF 的 [NVS 產生器](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/storage/nvs_partition_gen.html) 生成 65,536 bytes，不開 COM。成功僅證明檔案結構基本檢查通過。沒有線上驗證。
 
 **風險**　輸出 m17safe.bin、暫存 CSV 及裝置上的 NVS 均可還原秘密。暫存目錄正常退出會清理，異常中斷可能殘留。若瀏覽、複製或遺失裝置造成外洩，撤銷自己的測試 Token 並換熱點密碼。不要交回檔案。只能用在已確認全空的 m17safe。任何非空分區都不能用此檔覆蓋。

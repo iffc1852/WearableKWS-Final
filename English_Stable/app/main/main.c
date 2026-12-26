@@ -28,6 +28,13 @@
 #include "afe_policy.h"
 #include "flow_gate.h"
 #include "rolling_metric.h"
+#include "m19_vad_shadow.h"
+#include "m19_afe_contract.h"
+#include "m19_replay_input.h"
+#include "esp_app_desc.h"
+#ifndef M19_VAD_SHADOW
+#define M19_VAD_SHADOW 0
+#endif
 #include "esp_flash.h"
 
 #define RATE 16000
@@ -45,7 +52,30 @@
 #define QUEUE_DEPTH 16
 typedef struct {uint64_t offset,end_us;int16_t pcm[CHUNK];} pcm_frame;
 typedef struct {int id;const char *text,*grapheme,*phonemes;} command;
-static const command commands[]={ {1,"STOP","stop","STnP"},{2,"YES","yes","YfS"},{3,"HELP","help","hfLP"} };
+static const command commands[]={
+ {1,"I NEED HELP","I NEED HELP","i NmD hfLP"},
+ {2,"CALL MY FAMILY","CALL MY FAMILY","KeL Mi FaMcLm"},
+ {3,"HELP","help","hfLP"},
+ {4,"NEED WATER","NEED WATER","NmD WeTk"},
+ {5,"NEED FOOD","NEED FOOD","NmD FoD"},
+ {6,"I'M THIRSTY","I'M THIRSTY","iM vkSTm"},
+ {7,"I'M HUNGRY","I'M HUNGRY","iM hclGRm"},
+ {8,"I'M HURT","I'M HURT","iM hkT"},
+ {9,"I CAN'T BREATHE","I CAN'T BREATHE","i KaNT BRmj"},
+ {10,"CALL POLICE","CALL POLICE","KeL PcLmS"},
+ {11,"CALL AMBULANCE","CALL AMBULANCE","KeL aMBYcLcNS"},
+ {12,"EMERGENCY","EMERGENCY","gMkqcNSm"},
+ {13,"I'M LOST","I'M LOST","iM LeST"},
+ {14,"LEAVE ME ALONE","LEAVE ME ALONE","LmV Mm cLbN"},
+ {15,"DON'T TOUCH ME","DON'T TOUCH ME","DbNT Tcp Mm"},
+ {16,"FUCK","FUCK","FcK"},
+ {17,"BITCH","BITCH","Bgp"},
+ {18,"SHIT","SHIT","sgT"},
+ {19,"ASSHOLE","ASSHOLE","aShbL"},
+ {20,"IDIOT","IDIOT","gDmcT"},
+};
+_Static_assert(sizeof(commands)/sizeof(commands[0])==20,"M19 command count");
+static m19_vad_shadow stop_vad_window;
 static QueueHandle_t capture_queue;
 static TaskHandle_t capture_task_handle,feed_task_handle,detect_task_handle;
 static const esp_afe_sr_iface_t *afe;
@@ -130,6 +160,23 @@ static bool service_dma_fault(void){
 static void capture_task(void *arg){
     (void)arg;task_report("capture");
     while((!atomic_load(&feed_ready)||!atomic_load(&detect_ready)) && !atomic_load(&stopped))vTaskDelay(1);
+#if M19_PCM_REPLAY
+    atomic_store(&capture_ready,true);
+    printf("WK_M19_REPLAY_BEGIN samples=%u source_sha=%s pdm=0 network=0\n",(unsigned)M19_REPLAY_SAMPLES,M19_REPLAY_SOURCE_SHA);
+    TickType_t tick=xTaskGetTickCount();
+    for(uint64_t off=0;off<M19_REPLAY_SAMPLES && !atomic_load(&stopped);off+=CHUNK){
+        pcm_frame frame={.offset=off,.end_us=(uint64_t)esp_timer_get_time()};
+        for(unsigned j=0;j<CHUNK && off+j<M19_REPLAY_SAMPLES;j++)frame.pcm[j]=m19_replay_pcm[off+j];
+        atomic_fetch_add(&captured,1);
+        if(xQueueSend(capture_queue,&frame,0)!=pdTRUE){atomic_fetch_add(&queue_drop,1);stop_with(FAULT_QUEUE);break;}
+        atomic_fetch_add(&enqueued_frames,1);
+        vTaskDelayUntil(&tick,pdMS_TO_TICKS(20));
+    }
+    /* Bounded drain; no input loop, no PDM, no credentials/NVS/network startup. */
+    vTaskDelay(pdMS_TO_TICKS(100));
+    printf("WK_M19_REPLAY_END captured=%" PRIu32 " fetched=%" PRIu32 " fault=%" PRIu32 "\n",atomic_load(&captured),atomic_load(&fetched),atomic_load(&fault_code));
+    atomic_store(&stopped,true);vTaskSuspend(NULL);return;
+#endif
     i2s_chan_handle_t rx=NULL;
     i2s_chan_config_t channel=I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0,I2S_ROLE_MASTER);
     channel.dma_desc_num=8;channel.dma_frame_num=CHUNK;
@@ -192,9 +239,9 @@ static int afe_feed_frame(void *context,const int16_t *pcm,size_t n){
     uint64_t gate_wait=(uint64_t)esp_timer_get_time()-gate_start;maximum(&feed_gate_max_us,gate_wait);observe_us(M_GATE_WAIT,gate_wait);
     uint64_t start=(uint64_t)esp_timer_get_time();atomic_fetch_add(&feed_calls,1);int rc=afe->feed(afe_data,pcm);
     uint64_t call_us=(uint64_t)esp_timer_get_time()-start;maximum(&feed_max_us,call_us);observe_us(M_FEED_CALL,call_us);
-    if(rc!=(int)(n*sizeof(int16_t))){
+    if(!m19_feed_return_ok(rc,n)){
         atomic_fetch_add(&feed_errors,1);atomic_fetch_add(&gaps,1);
-        if(rc==0)atomic_fetch_add(&feed_zero,1); /* archive returns zero on full ring: actual discarded frame */
+        if(rc==0)atomic_fetch_add(&feed_zero,1); /* zero is not success in the pinned 1mic archive; preserve fail-stop */
         stage_fault(rc==0?11:10,rc,(int)(n*sizeof(int16_t)));return -1;
     }
     atomic_fetch_add(&fed,1);atomic_fetch_add(&feed_samples_ok,(uint32_t)n);flow_accepted(&feed_gate_state);return 0;
@@ -266,6 +313,9 @@ static void detect_task(void *arg){
 static bool model_step(int16_t *pcm,uint64_t service_start,int vad,float ring){
  static uint64_t seq=0,processed_samples=0;
         uint64_t start=(uint64_t)esp_timer_get_time();
+#if M19_VAD_SHADOW
+        m19_vad_add(&stop_vad_window,(processed_samples+(uint64_t)mn_samples)*1000000/RATE,vad);
+#endif
         esp_mn_state_t state=mn->detect(mn_data,pcm);
         uint64_t end=(uint64_t)esp_timer_get_time();seq++;processed_samples+=(uint64_t)mn_samples;
         maximum(&detect_max_us,end-start);maximum(&service_max_us,end-service_start);observe_us(M_MN,end-start);observe_us(M_SERVICE,end-service_start);
@@ -273,11 +323,21 @@ static bool model_step(int16_t *pcm,uint64_t service_start,int vad,float ring){
             esp_mn_results_t *r=mn->get_results(mn_data);
             if(!r || r->num<1 || r->num>ESP_MN_RESULT_MAX_NUM){atomic_fetch_add(&infer_errors,1);stop_with(FAULT_MN);return false;}
             for(int i=0;i<r->num;i++){
-                if(r->command_id[i]<1 || r->command_id[i]>3 || !isfinite(r->prob[i]) || r->prob[i]<0 || r->prob[i]>1){atomic_fetch_add(&infer_errors,1);stop_with(FAULT_MN);return false;}
+                if(r->command_id[i]<1 || r->command_id[i]>(int)(sizeof(commands)/sizeof(commands[0])) || !isfinite(r->prob[i]) || r->prob[i]<0 || r->prob[i]>1){atomic_fetch_add(&infer_errors,1);stop_with(FAULT_MN);return false;}
                 atomic_fetch_add(&detections,1);
                 int accepted=(i==0)?m15_event_accept(&event_policy,(unsigned)r->command_id[i],end):0;
+#if M19_VAD_SHADOW
+                if(r->command_id[i]==1){
+                    m19_vad_view view=m19_vad_check(&stop_vad_window,processed_samples*1000000/RATE,(unsigned)(mn_samples*1000/RATE));
+                    printf("WK_M19_NEED_HELP_SHADOW score=%.9g vad_frames=%u vad_speech=%u vad_ratio_pct=%u vad_longest_ms=%u candidate=%d original_accept=%d queue_drop=%" PRIu32 " mn_us=%" PRIu64 " alignment=SAMPLE_CLOCK_VAD_LATENCY_UNVERIFIED filter_enabled=0\n",
+                      (double)r->prob[i],view.frames,view.speech_frames,view.ratio_pct,view.longest_ms,view.candidate,accepted,atomic_load(&queue_drop),end-start);
+                }
+#endif
                 if(i==0){if(accepted)atomic_fetch_add(&events,1);else atomic_fetch_add(&duplicates,1);}
                 if(i==0 && accepted)(void)m16_submit((unsigned)r->command_id[i],r->prob[i],seq,end,processed_samples);
+                if(i==0)
+                    printf("WK_M19_DIAGNOSTIC command_id=%d category=%s eligibility=1 mode=BUILD_SELECTED raw_saved=0\n",r->command_id[i],
+                        r->command_id[i]<=3?"CORE":r->command_id[i]<=7?"LIFE_NEED":r->command_id[i]<=15?"DANGER":"PROFANITY");
                 printf("WK_M15_EVENT seq=%" PRIu64 " command_id=%d text=%s raw_rank=%d accepted=%d event_seq=%" PRIu32 " dedup_ms=600 model_native=1\n",
                     seq,r->command_id[i],commands[r->command_id[i]-1].text,i+1,accepted,atomic_load(&events));
                 printf("WK_M15_RESULT seq=%" PRIu64 " command_id=%d rank=%d native_prob=%.9g mn_us=%" PRIu64 " fetch_mn_service_us=%" PRIu64 " result_uptime_us=%" PRIu64 " processed_samples=%" PRIu64 " clock_alignment=unverified\n",
@@ -290,7 +350,11 @@ static bool model_step(int16_t *pcm,uint64_t service_start,int vad,float ring){
         else {atomic_fetch_add(&detecting_frames,1);}
         if(seq%32==0)printf("WK_M15_STATE seq=%" PRIu64 " state=%d no_command=%d per_class_scores_available=0 raw_detections=%" PRIu32 " events=%" PRIu32 " duplicates=%" PRIu32 " timeouts=%" PRIu32 " detecting_frames=%" PRIu32 " vad_state=%d\n",seq,(int)state,state!=ESP_MN_STATE_DETECTED,atomic_load(&detections),atomic_load(&events),atomic_load(&duplicates),atomic_load(&timeouts),atomic_load(&detecting_frames),vad);
         if(seq%32==0 && M15H_ROUTE!=3)printf("WK_M15_TIMING seq=%" PRIu64 " mn_us=%" PRIu64 " fetch_mn_service_us=%" PRIu64 " processed_samples=%" PRIu64 " afe_ringbuff_free_pct_native=%.6g\n",seq,end-start,end-service_start,processed_samples,(double)ring);
-        vTaskDelay(1); /* One configured 1ms tick; keep idle/WDT service observable. */
+#if M15H_ROUTE == 1
+        if(flow_detect_delay(uxQueueMessagesWaiting(capture_queue),seq))vTaskDelay(1);
+#else
+        vTaskDelay(1);
+#endif
         if(seq%32==0 && M15H_ROUTE==3)printf("WK_M15H_DIRECT frames=%" PRIu32 " samples=%" PRIu32 " mn_us=%" PRIu64 " service_us=%" PRIu64 " afe_bypassed=1\n",atomic_load(&direct_frames),atomic_load(&direct_samples),end-start,end-service_start);
  if(!atomic_load(&stopped)){atomic_fetch_add(&mn_frames_ok,1);atomic_fetch_add(&mn_samples_ok,(uint32_t)mn_samples);}
  return !atomic_load(&stopped);
@@ -315,11 +379,11 @@ static bool init_sr(void){
     }
     if(esp_mn_commands_update()!=NULL || m16b_registration_faults())return false;
     printf("WK_M16B_REGISTRY entries=%u unknown=%u dynamic_g2p=0\n",m16b_registry_entries(),m16b_registration_faults());
-    for(int i=0;i<3;i++){
+    for(int i=0;i<(int)(sizeof(commands)/sizeof(commands[0]));i++){
         const esp_mn_phrase_t *phrase=esp_mn_commands_get_from_index(i);
         if(!phrase || phrase->command_id!=commands[i].id || strcmp(phrase->string,commands[i].grapheme)!=0 || !phrase->phonemes || strcmp(phrase->phonemes,commands[i].phonemes)!=0)return false;
     }
-    if(esp_mn_commands_get_from_index(3)!=NULL)return false;
+    if(esp_mn_commands_get_from_index((int)(sizeof(commands)/sizeof(commands[0])))!=NULL)return false;
     memory_report("after_commands");
     mn->print_active_speech_commands(mn_data);
 #endif
@@ -332,14 +396,14 @@ static bool init_sr(void){
     if(!cfg)return false;
     cfg->aec_init=false;cfg->se_init=false;cfg->wakenet_init=false;
     cfg->ns_init=true;cfg->afe_ns_mode=AFE_NS_MODE_WEBRTC;cfg->ns_model_name=NULL;
-    cfg->vad_init=(M15H_ROUTE==2);cfg->vad_model_name=NULL;cfg->agc_init=false;
-    if(M15H_ROUTE==1)cfg->vad_delay_ms=0;
+    cfg->vad_init=(M15H_ROUTE==2)||M19_VAD_SHADOW;cfg->vad_model_name=NULL;cfg->vad_min_speech_ms=128;cfg->agc_init=false;
+    if(M15H_ROUTE==1)cfg->vad_delay_ms=0; /* continuous Fetch: no onset PCM cache replay */
     cfg->fixed_first_channel=true;cfg->fixed_output_channel=true;
     cfg->memory_alloc_mode=AFE_MEMORY_ALLOC_MORE_PSRAM;cfg->afe_ringbuf_size=8;
     cfg->afe_perferred_core=0;cfg->afe_perferred_priority=7;
     printf("WK_M15_SCHED capture_core=0 capture_priority=8 feed_core=0 feed_priority=4 afe_preferred_core=0 afe_preferred_priority=7 fetch_detect_core=1 fetch_detect_priority=6 queue_depth=16 afe_ring_frames=8 variant=M15H worker_creation_depends_on_pipeline=1\n");
     cfg=afe_config_check(cfg);
-    if(!cfg || (M15H_ROUTE==1 && cfg->vad_init) || cfg->wakenet_init || cfg->pcm_config.total_ch_num!=1 || cfg->pcm_config.sample_rate!=RATE)return false;
+    if(!cfg || (M15H_ROUTE==1 && cfg->vad_init!=M19_VAD_SHADOW) || cfg->wakenet_init || (M15H_ROUTE==1 && (cfg->vad_delay_ms!=0 || cfg->vad_min_speech_ms!=128)) || cfg->pcm_config.total_ch_num!=1 || cfg->pcm_config.sample_rate!=RATE)return false;
     printf("WK_M15H_CONFIG route=%d input_format=M mic_num=%d total_ch_num=%d rate=%d vad_enabled=%d vad_min_speech_ms=%d vad_delay_ms=%d afe_ring_frames=%d preferred_core=%d preferred_priority=%d ns_webrtc=1\n",M15H_ROUTE,cfg->pcm_config.mic_num,cfg->pcm_config.total_ch_num,cfg->pcm_config.sample_rate,cfg->vad_init,cfg->vad_min_speech_ms,cfg->vad_delay_ms,cfg->afe_ringbuf_size,cfg->afe_perferred_core,cfg->afe_perferred_priority);
     afe=esp_afe_handle_from_config(cfg);
     if(!afe){afe_config_free(cfg);return false;}
@@ -348,6 +412,8 @@ static bool init_sr(void){
     memory_report("after_afe");
     feed_samples=afe->get_feed_chunksize(afe_data);fetch_samples=afe->get_fetch_chunksize(afe_data);mn_samples=(M15H_ROUTE==2)?fetch_samples:mn->get_samp_chunksize(mn_data);
     if(feed_samples<1 || feed_samples>CN_MAX_FEED || fetch_samples!=mn_samples || afe->get_feed_channel_num(afe_data)!=1 || afe->get_fetch_channel_num(afe_data)!=1 || afe->get_samp_rate(afe_data)!=RATE)return false;
+    if(!m19_afe_budget_ok(M19_VAD_SHADOW,128,0,8,(unsigned)feed_samples,(unsigned)fetch_samples,(unsigned)mn_samples*2u))return false;
+    printf("WK_M19_AFE_CONTRACT vad_delay_ms=0 reserve_bound_bytes=4096 ring_bytes=8192 feed_zero_is_success=0 hardware_validated=0\n");
     afe->print_pipeline(afe_data);
     printf("WK_M15H_CONTRACT route=%d feed_samples=%d feed_channels=%d feed_bytes=%d fetch_samples=%d fetch_channels=%d fetch_bytes=%d capture_samples=320 capture_bytes=640 assembler_capacity_samples=%d pointer_lifetime=synchronous_only\n",M15H_ROUTE,feed_samples,afe->get_feed_channel_num(afe_data),feed_samples*2*afe->get_feed_channel_num(afe_data),fetch_samples,afe->get_fetch_channel_num(afe_data),fetch_samples*2*afe->get_fetch_channel_num(afe_data),CN_MAX_FEED);
     printf("WK_M15_SR_READY model=%s partition_offset=0x%" PRIx32 " partition_bytes=%" PRIu32 " feed_samples=%d fetch_samples=%d mn_samples=%d wake_required=0 continuous_candidate=1 native_threshold=unchanged frame_rate=16000 no_vad_or_wake_gate=1\n",name,partition->address,partition->size,feed_samples,fetch_samples,mn_samples);
@@ -369,6 +435,8 @@ static void flow_report(void){
 int m16_audio_ready(void){return atomic_load(&capture_ready)&&!atomic_load(&stopped);}
 void app_main(void){
     printf("WK_M15_BOOT candidate=M15_MN7_EN variant=%s esp_sr=2.6.1 idf=%s reset_reason=%d deployment_clearance=0\n",M15H_VARIANT,esp_get_idf_version(),(int)esp_reset_reason());
+    char app_sha[65];esp_app_get_elf_sha256(app_sha,sizeof(app_sha));
+    printf("WK_M19_ID elf_sha256=%s replay=%d\n",app_sha,M19_PCM_REPLAY);
     uint32_t flash_bytes=0;
     if(esp_flash_get_size(NULL,&flash_bytes)!=ESP_OK || flash_bytes!=8388608){printf("WK_M15_STOP reason=flash_size\n");return;}
     memory_report("boot");
@@ -389,9 +457,13 @@ void app_main(void){
        xTaskCreatePinnedToCore(capture_task,"cn_capture",8192,NULL,8,&capture_task_handle,0)!=pdPASS){stop_with(FAULT_INIT);}
 #endif
     memory_report("after_tasks");
+#if !M19_PCM_REPLAY
     printf("WK_M16_INIT worker_rc=%d credentials=RAM_only persistence=NVS_v1_bounded\n",m16_start());
+#endif
     bool reported_stop=false;
     for(;;){
+        printf("WK_M19_ID elf_sha256=%s replay=%d\n",app_sha,M19_PCM_REPLAY);
+        printf("WK_M19_MODE diag_no_telegram=%d pcm_replay=%d vad_shadow=%d filter_enabled=0\n",M19_DIAG_NO_TELEGRAM,M19_PCM_REPLAY,M19_VAD_SHADOW);
         printf("WK_M15_RES uptime_us=%" PRIu64 " heap=%u internal=%u psram=%u heap_min=%u queue=%u/%d captured=%" PRIu32 " fed=%" PRIu32 " fetched=%" PRIu32 " detections=%" PRIu32 " queue_drop=%" PRIu32 " gaps=%" PRIu32 " read_errors=%" PRIu32 " dma_ovf=%" PRIu32 " infer_errors=%" PRIu32 " stopped=%u fault_code=%" PRIu32 " feed_max_us=%" PRIu32 " mn_max_us=%" PRIu32 " fetch_mn_service_max_us=%" PRIu32 " queue_wait_max_us=%" PRIu32 " capture_hwm=%u feed_hwm=%u detect_hwm=%u\n",
             (uint64_t)esp_timer_get_time(),(unsigned)esp_get_free_heap_size(),(unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),(unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
             (unsigned)esp_get_minimum_free_heap_size(),(unsigned)uxQueueMessagesWaiting(capture_queue),QUEUE_DEPTH,
@@ -403,7 +475,10 @@ void app_main(void){
         printf("WK_M15_FEED_GATE waits=%" PRIu32 " max_us=%" PRIu32 " timeouts=%" PRIu32 " credit_samples=%d wait_limit_us=100000 pace=bounded_catchup no_fixed_10ms=1 burst_max=4 normal_burst=2\n",atomic_load(&feed_gate_waits),atomic_load(&feed_gate_max_us),atomic_load(&feed_gate_timeouts),mn_samples*2);
         printf("WK_M15H_ROUTE route=%d direct_frames=%" PRIu32 " direct_samples=%" PRIu32 " multinet_enabled=%d afe_enabled=%d\n",M15H_ROUTE,atomic_load(&direct_frames),atomic_load(&direct_samples),M15H_ROUTE!=2,M15H_ROUTE!=3);
         if(atomic_load(&stopped) && !reported_stop){printf("WK_M15_STOP fault_code=%" PRIu32 " automatic_restart=0\n",atomic_load(&fault_code));reported_stop=true;}
-        flow_report();static unsigned report_count;if(++report_count%5==0)m16_report();
+        flow_report();
+#if !M19_PCM_REPLAY
+        static unsigned report_count;if(++report_count%5==0)m16_report();
+#endif
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 }

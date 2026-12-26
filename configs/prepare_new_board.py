@@ -32,8 +32,13 @@ def main():
     target=folder/'m17safe.bin'
     if target.exists():
         sys.exit('Existing image protected. No overwrite.')
+    print('M19 Family20: all 20 phrases may notify. Use a private test bot only.')
+    if input('Type FAMILY20 to prepare a blank-board configuration: ') != 'FAMILY20':
+        sys.exit('Cancelled.')
     answers=[getpass.getpass(label+' (hidden): ') for label in ('SSID','Wi-Fi password','Test bot token','Private chat ID')]
     blob=fields(*answers,int(time.time()*1000))
+    if len(blob)!=272 or struct.unpack_from('<I',blob)[0]!=0x4d313743:
+        sys.exit('Unexpected configuration layout.')
     with tempfile.TemporaryDirectory(dir=folder) as d:
         tmp=Path(d)
         (tmp/'input.csv').write_text('key,type,encoding,value\nm17cfg_v1,namespace,,\nactive,data,hex2bin,'+blob.hex()+'\n',encoding='ascii')

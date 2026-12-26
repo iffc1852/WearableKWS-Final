@@ -9,13 +9,15 @@
 |M19 Speech12 與 DemoFix|Speech12 在主機提示窗內有 12 次對應結果，未做線上收件。另一版 DemoFix 觀測到 STOP 及送出嘗試，因額外事件中止|兩場不可拼成一次成功驗收，沒有完整收件證明|
 |M19 Family20|讀回正確、20 詞註冊，開機約 4.07 秒的觀測後，AFE 欄位檢查停止|未證明 20 詞逐一可辨識、持續運作或逐詞收件|
 
-## 交付判斷
+## 本次選版更正
 
-- 原板三詞收件基準 M17 App 的本機保存檔 SHA256 為 `408129bc5f2c37bc953f710b4f0e8bf39aa9346dea5eff9b0607c711220abd22`。CHECKPOINT 的 source_commit 為 UNPROVEN。部署時的 platform.c 保存檔和後來開發樹不同，故不把後來的 M17 樹當作已驗證原始碼，也不出貨該映像。
-- [English_Stable](English_Stable/README.md) 採可追溯到建置目錄、來源快照及原板讀回的 M18 三詞版。這是教師重現起點。若以「每詞皆正確收件、且可證明整套原始碼精確對版」為條件，目前沒有符合全部條件的版本。
-- [M19 結案成果](RESULTS.md) 是後期的 20 詞展示成果，保留在原路徑。GUIDE.md 的 App-only 假設已有相容模型和設定，不供首次燒錄。教師 ZIP 和 GitHub 使用相同原始碼。
-- 本次比對既有檔案與結構，沒有重建韌體、讀取現場裝置、換 Bot 或發訊息。教師自備 NVS 工具與 Windows 重建步驟屬新增交接材料，尚無乾淨新機與新板驗收。首次接通前應由教師確認私有資料保管、收件人及誤發風險。
+以最後實際部署和展示為主。[M19 Family20](English_Stable/README.md) 為教師主線，[M18 Candidate A](English_Backup_M18/README.md) 僅供三詞比較。先前選擇 M18 著重完整啟動與量化記錄，沒有反映最後展示的詞表。M17 的三詞收件是舊功能證據，不是最後展示版的測試結果。
 
-下列來源索引僅供原專案查核。
+## 後期紀錄查核
 
-M17 Auto Telegram Hardware E2E 20261207_155056、M18 CandidateA Hardware RealVoice 20261208_214823、M19 Speech12 Result、M19 DemoFix Live Result 20261215_043619、family20_deploy_v1 的 PROD_APP_WRITE 與 PROD_BOOT。
+- 2026-12-15 凌晨 Speech12 的 trials.csv 包含 STOP、YES、HELP 各 4 題 MATCH，為舊詞表。Live20 的 STOP 收件欄位為空，摘要記載使用者未收到。
+- 同日 DemoFix Live 在監測第 33.692 秒取得 DHCP、第 36.453 秒完成校時，第 42.049 秒有 STOP。發送計數在 HTTPS 呼叫前就增加；receipts.csv 的 HTTP、message_id_present、人工確認欄都空白。此版早於 Family20。
+- 同日 17:51:58（台灣時間）Family20 完整寫後讀回成功，17:52:05 留下開機觀察結果。原專案、結案資料及 Codex_Review 內未找到更晚且可綁定此映像的逐題結果或收件紀錄。未讀取私人 Telegram 對話。作者自述最後實際使用及展示此版，不據此推算各詞準確率或收件數。
+- 本次未開埠、未編譯、未測試語音、未寫裝置或發送。既有原始碼與建置參數已核對，Windows 全新環境、設定映像製作及教師新板仍需驗證。原板只更新 App，不能拿來證明新板四映像首次開機已通過。
+
+詳見 [Family20 驗收判讀](RESULTS.md) 和 [去敏紀錄](docs/FAMILY20_EVIDENCE.json)。

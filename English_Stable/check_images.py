@@ -5,6 +5,12 @@ def check(ok,what):
     if not ok: raise SystemExit('STOP: '+what)
 base=Path(__file__).resolve().parent
 build=base/'app/build'
+cache=(build/'CMakeCache.txt').read_text(encoding='utf8').splitlines()
+flags={s.split(':',1)[0]:s.split('=',1)[1].strip() for s in cache if ':' in s and '=' in s and not s.startswith(('#','//'))}
+for key,value in {'M19_DIAG_NO_TELEGRAM':False,'M19_PCM_REPLAY':False,'M19_VAD_SHADOW':True,'M17_RUNTIME_NO_SEED':True}.items():
+    check(flags.get(key) in (('ON','1','TRUE') if value else ('OFF','0','FALSE')),key)
+check(flags.get('M16_LOCAL_ONLY','0') in ('0','OFF','FALSE'),'M16_LOCAL_ONLY')
+check(flags.get('IDF_TARGET')=='esp32s3','target')
 args=json.loads((build/'flasher_args.json').read_text())
 expected={0:('bootloader/bootloader.bin',0x8000),0x8000:('partition_table/partition-table.bin',4096),
           0x110000:('wkws_m15_mn7_en.bin',0x200000),0x310000:('srmodels/srmodels.bin',0x300000)}
@@ -15,6 +21,8 @@ for start,(file,cap) in expected.items():
     data=(build/file).read_bytes()
     check(0<len(data)<=cap,file)
     print(hex(start),file,len(data),hashlib.sha256(data).hexdigest())
+    if start==0x110000:
+        check(all(k in data for k in (b'I NEED HELP',b'CALL MY FAMILY',b'WK_M19_MODE')), 'not Family20')
     if start==0x8000:
         rows=[]
         for i in range(0,len(data),32):

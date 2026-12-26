@@ -1,6 +1,6 @@
 # 中文研究交接｜新板與中文辨識均待驗證
 
-先完成英文基準，保存四個映像與 SHA256。這裡只規劃單一中文模型實驗，沒有提供已驗證中文版。勿把中文模型直接燒到原英文 App。
+先完成 M19 Family20 英文基準，保存四個映像與 SHA256。這裡只規劃單一中文模型實驗，沒有提供已驗證中文版。勿把中文模型直接燒到原英文 App。
 
 ## 來源及選型
 
@@ -12,7 +12,7 @@
 
 ## 隔離實驗步驟
 
-1. 建立新的工程副本，排除原建置快取。確認目標不存在。以下使用上層根目錄與已下載的元件，不動英文工程。
+1. 建立新的工程副本，排除原建置快取。確認目標不存在。以下使用上層根目錄與已下載的元件，不動Family20 英文工程。
 
 ```powershell
 $Lab=Join-Path $Root 'Chinese_Research\lab'
@@ -21,15 +21,15 @@ robocopy "$Root\English_Stable\app" $Lab /E /XD build managed_components .git /X
 if($LASTEXITCODE -ge 8){throw 'Copy failed'}
 Set-Location $Lab
 $WK=$Root.Replace('\','/')
-idf.py -B build -D "WKWS_ROOT=$WK" -D M17_RUNTIME_NO_SEED=1 -D M16_LOCAL_ONLY=1 menuconfig
+idf.py -B build -D "WKWS_ROOT=$WK" -D M17_RUNTIME_NO_SEED=1 -D M16_LOCAL_ONLY=1 -D M19_DIAG_NO_TELEGRAM=ON -D M19_PCM_REPLAY=OFF menuconfig
 ```
 
 2. 在 ESP-SR 選單設英文 NONE、中文 MN7 Q8，核對 CONFIG_SR_MN_CN_MULTINET7_QUANT=y、CONFIG_SR_MN_EN_NONE=y、CONFIG_MODEL_IN_FLASH=y。確認產物只有所選中文模型。此時尚不能直接執行英文主程式。
-3. 在副本 main/main.c 修改 esp_srmodel_filter 的語言為 cn、名稱檢查為 mn7_cn、使用 ESP_MN_CHINESE。main/CMakeLists.txt 移除英文 --wrap=esp_mn_commands_add 與 fixed_g2p.c 專用依賴，同步處理對固定英文登錄器的呼叫。保留失敗停止，改檢查中文表回傳值。不要略過 create、取樣率、chunk 或命令表驗證。
+3. 在副本 main/main.c 修改 esp_srmodel_filter 的語言為 cn、名稱檢查為 mn7_cn、使用 ESP_MN_CHINESE。main/CMakeLists.txt 移除英文 --wrap=esp_mn_commands_add 與 fixed_g2p.c 專用依賴，同步處理對固定英文登錄器的呼叫。同步檢查 main.c 的 20 詞數量檢查、m19_vad_shadow.h 及 ID 1 的診斷名稱，不能把中文 ID 1 標記成 I NEED HELP。保留失敗停止，改檢查中文表回傳值。不要略過 create、取樣率、chunk 或命令表驗證。
 4. 依實際 esp_mn_speech_commands.h 建立中文表。示意順序為 esp_mn_commands_alloc → esp_mn_commands_add → esp_mn_commands_update → 逐項讀回 → 停止推論後釋放。先看 fst/commands_cn.txt 的無聲調拼音。候選 1 ting zhi（停止）、2 que ren（確認）、3 jiu ming（救命）。模型是否接受、發音及混淆均未測。中文不可沿用英文音素欄位比對。檢查原模型是否預載命令，確認表中只有這三個 ID。
 5. 第一階段離線實驗需在副本隔離網路啟動與通知提交，保持熱點關閉，不能只靠沒有配置。先執行 `idf.py -B build build`，檢查本次 App ≤ 2,097,152 bytes，模型 ≤ 3,145,728 bytes；核對中文包目錄及分區表與英文版相同的位址。英文 check_images.py 會拒絕中文包，不能拿這個拒絕當中文失敗。建置與註冊無法替代實機推論。
 6. 經教師另外批准才做 App＋model 成對更新，先備份，兩份驗證成功前避免啟動。每詞 5 次，先安靜再加入對話及風扇各一分鐘。記錄命令 ID、候選分數、錯詞、漏判及誤觸。不要保存未經同意的人聲。16 kHz 下每幀期限為 chunk_samples / 16000 秒。量測 AFE、MN7、PSRAM 與內部 RAM 最低餘量、最大連續區塊、queue_drop、WDT；8 MiB PSRAM 為總量，中文峰值未知。
-7. 離線穩定後先驗 Wi-Fi 與授時，再把 platform.c 的 1～3 映射到 m18_notice.h 的中文列舉，確認 m18_notice.c 顯示中文詞、語言與統一事件。保留冷卻和單次嘗試。另取發送許可，先測一筆並確認收件，再驗證其他兩詞及 TLS 峰值。
+7. 離線穩定後先驗 Wi-Fi 與授時，再在實驗副本的 components/m16/include/m19_notify_policy.h 將允許範圍限制為中文實驗的 1～3，令 m19_notice_word 明確映射到 M18_WORD_STOP_ZH、M18_WORD_YES_ZH、M18_WORD_HELP_ZH。不要沿用英文的 ID 1～3 或偏移映射。僅在獨立網路驗證階段、取得許可後，才另建 M16_LOCAL_ONLY=0、M19_DIAG_NO_TELEGRAM=OFF 的實驗映像，確認 m18_notice.c 顯示中文詞、語言與統一事件。保留冷卻和單次嘗試。另取發送許可，先測一筆並確認收件，再驗證其他兩詞及 TLS 峰值。
 
 ## 回到英文
 

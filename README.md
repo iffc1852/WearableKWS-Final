@@ -1,19 +1,14 @@
-# WearableKWS｜ESP32-S3 英文語音辨識與 Telegram 通知
+# WearableKWS｜M19 Family20 穿戴式英文語音辨識
 
-**教師用新板重現尚待驗證。** 收音、辨識與 HTTPS 在板上執行，不需學生電腦或帳號。使用 XIAO ESP32S3 Sense、8 MiB Flash 與 8 MiB PSRAM。若沒有倉庫權限，直接使用教師交接 ZIP。
+**教師重現目標是最後實際寫入的 M19 Family20。** 新板重現尚待驗證。請先看下方清單核對命令。若開機只列出 STOP、YES、HELP，請停止，那是另一版。
 
-## 教師快速入口
-
-|想做的事|閱讀順序|
+|需要做的事|入口|
 |---|---|
-|在新板重現 STOP、YES、HELP|[英文基準](English_Stable/README.md) → [Windows 建置](docs/WINDOWS.md) → [自行設定](configs/README.md) → [完整燒錄及驗收](docs/FLASH.md)|
-|使用 Codex 協助|[四段教師指令](CODEX_TEACHER_GUIDE.md)|
-|查核原板成績與限制|[版本證據](RELEASE_NOTES.md)|
-|改做中文單語研究|[隔離研究指南](Chinese_Research/README.md)|
-
-新板需要 Bootloader、分區表、App 及模型。連網通知另需教師的設定。**請勿在新板使用下方 M19 既有板更新指南。** 英文重現基準是 M18，M17 留有三詞收件證據，M19 是後期展示成果。
-
----
+|辨別最後展示版|[英文主程式與映像指紋](English_Stable/README.md) · [實機證據](RESULTS.md)|
+|新板重現|[Windows 編譯](docs/WINDOWS.md) → [自備設定](configs/README.md) → [完整燒錄與驗收](docs/FLASH.md)|
+|請 Codex 協助|[教師專用四段指令](CODEX_TEACHER_GUIDE.md)|
+|獨立研究中文|[中文研究指南](Chinese_Research/README.md)|
+|查閱舊三詞版|[M18 備用](English_Backup_M18/README.md) · [選版依據](RELEASE_NOTES.md)|
 
 ## M19 Family20 結案展示
 
@@ -54,13 +49,13 @@ Seeed XIAO ESP32S3 Sense 使用 ESP32-S3、8 MiB Flash、8 MiB PSRAM。PDM 時�
 | 19 | ASSHOLE | 不當用語辨識 |
 | 20 | IDIOT | 不當用語辨識 |
 
-最後五項用於辨識不當言語。請事先取得參與者同意，展示時避免向無關人員發送通知。詳見[音素對照表](artifacts/m19/family20/COMMAND_LIST.csv)。其中 PASS 僅指發音轉換。
+最後五項用於辨識不當言語。請事先取得參與者同意，展示時避免向無關人員發送通知。詳見[音素對照表](English_Stable/COMMAND_LIST.csv)。其中 PASS 僅指發音轉換。
 
 ## 從程式追蹤一次偵測
 
-1. [main.c](artifacts/m19/family20/app/main/main.c) 建立收音和推論任務，向英文模型登錄命令。fixed_g2p.c 另處理模型載入時的內建詞。
-2. [通知映射](artifacts/m19/family20/app/components/m16/include/m19_notify_policy.h) 保留 ID 1～3，其餘 ID 加 3 跳過舊中文列舉。Family20 的 20 詞都有通知資格。還須出站開啟、分數有效、設定可用、Wi-Fi 在線及時間可信才能入列。
-3. [platform.c](artifacts/m19/family20/app/components/m16/platform.c) 檢查診斷開關與分數。[m18_notice.c](artifacts/m19/family20/app/components/m16/m18_notice.c) 處理去重、全域 2 秒冷卻、超過 2 秒的過期事件與繁中訊息。分數未校準，時間未同步時明示未同步。
+1. [main.c](English_Stable/app/main/main.c) 建立收音和推論任務，向英文模型登錄命令。fixed_g2p.c 另處理模型載入時的內建詞。
+2. [通知映射](English_Stable/app/components/m16/include/m19_notify_policy.h) 保留 ID 1～3，其餘 ID 加 3 跳過舊中文列舉。Family20 的 20 詞都有通知資格。還須出站開啟、分數有效、設定可用、Wi-Fi 在線及時間可信才能入列。
+3. [platform.c](English_Stable/app/components/m16/platform.c) 檢查診斷開關與分數。[m18_notice.c](English_Stable/app/components/m16/m18_notice.c) 處理去重、全域 2 秒冷卻、超過 2 秒的過期事件與繁中訊息。分數未校準，時間未同步時明示未同步。
 4. LIVE_ONLY 即時通知採容量 4 筆的佇列，網路工作與收音分離。未確認的 HTTPS 結果不自動重送，無每小時或每日配額。舊 Pending 不作為即時發送來源，不能保證離線事件日後補達。
 
 ## 開發概要與成果
@@ -69,6 +64,6 @@ Seeed XIAO ESP32S3 Sense 使用 ESP32-S3、8 MiB Flash、8 MiB PSRAM。PDM 時�
 
 結案版已在裝置上完成映像讀回與 20 詞註冊。完整收音穩定性及 20 詞的實際收件情況尚未驗證。這是課程展示原型，請勿依賴它提供緊急救援。
 
-[建置與操作手冊](GUIDE.md) · [實機結果與限制](RESULTS.md) · [韌體原始碼](artifacts/m19/family20/app)
+[建置與操作手冊](GUIDE.md) · [實機結果與限制](RESULTS.md) · [韌體原始碼](English_Stable/app)
 
 範例建置預設停用 Telegram 出站。倉庫不含私人連線設定、預編譯韌體或模型。

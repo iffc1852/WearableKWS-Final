@@ -1,0 +1,58 @@
+{
+  "source": "family20_deploy_v1",
+  "write": {
+    "status": "PROD_WRITTEN_VERIFIED_ROM_HELD",
+    "app_readback_sha256": "05157fa095e46874c585a8aa3f1ef547d03484289dc348a9ca926d5db2a78342",
+    "app_readback_verified": true,
+    "protected_areas_unchanged": true
+  },
+  "before": {
+    "model_sha256": "ee88ff4b7ab3bf2cdbbf2ebb2aa4b707b33d5c7058d6b8ad15de79a20ea5b583",
+    "partition_sha256": "60971245ef33af5cf3b5d60e6082c22b117d74f22c1280b1b6259e3d76cfa101"
+  },
+  "boot": {
+    "status": "STOPPED_NO_RETRY",
+    "markers": [
+      "afe",
+      "boot",
+      "config",
+      "elf",
+      "mn7",
+      "mode"
+    ],
+    "reason": "Telemetry mismatch feed_errors,fetch_bad_ret,fetch_bad_ptr,fetch_bad_len"
+  },
+  "observations": {
+    "observed_seconds": 4.071858,
+    "registration_count": 20,
+    "registration_20_ok": true,
+    "audio_progress": true,
+    "events": 0,
+    "resource_last": {
+      "uptime_us": "4958487",
+      "heap": "5348239",
+      "internal": "116383",
+      "psram": "5231856",
+      "heap_min": "5279340",
+      "queue": "0/16",
+      "captured": "203",
+      "fed": "406",
+      "fetched": "126",
+      "detections": "0",
+      "queue_drop": "0",
+      "gaps": "0",
+      "read_errors": "0",
+      "dma_ovf": "0",
+      "infer_errors": "0",
+      "stopped": "0",
+      "fault_code": "0",
+      "feed_max_us": "15357",
+      "mn_max_us": "33545",
+      "fetch_mn_service_max_us": "52118",
+      "queue_wait_max_us": "635",
+      "capture_hwm": "5476",
+      "feed_hwm": "5584",
+      "detect_hwm": "10120"
+    }
+  }
+}

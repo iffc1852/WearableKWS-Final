@@ -4,7 +4,7 @@
 
 - Seeed XIAO ESP32S3 Sense 主板及已扣妥的麥克風擴充板、天線、USB-C 資料線、穩定 USB 電源。一般 ESP32-S3 板須另外比對腳位、Flash 與 Octal PSRAM，不能直接套用。
 - Windows 10/11 x64、Git for Windows、網路及足夠本機空間。全程用 ESP-IDF PowerShell。路徑採短英文且不含空格。
-- 僅線上通知需要教師自己的 2.4 GHz 熱點、Telegram 帳號、專用測試 Bot 和私人聊天。離線三詞可先完成。
+- 僅線上通知需要教師自己的 2.4 GHz 熱點、Telegram 帳號、專用測試 Bot 和私人聊天。可先驗證 Family20 離線辨識。
 
 ## 取得來源與工具
 
@@ -69,18 +69,20 @@ Set-Location $Root
 
 以上由 Espressif Component Registry 下載。檢查各自 LICENSE 與 idf_component.yml，不以專題名義另行授權。ESP-SR 的 model/multinet_model/mn7_en、fst 由 model/movemodel.py 讀取 sdkconfig 打包。缺檔就停止，勿從別人完整 Flash 取模型。
 
-## 建置英文版
+## 建置最後展示版 M19 Family20
+
+請用乾淨目錄，勿沿用三詞版的 build。以下設定重現最後部署的自動通知模式。熱點先關閉，直到收件人同意測試。若只要離線展示，保持不提供私人設定即可。
 
 ```powershell
 Set-Location "$Root\English_Stable\app"
 $env:IDF_COMPONENT_MANAGER='0'
 $WK=$Root.Replace('\','/')
-idf.py -B build -D "WKWS_ROOT=$WK" -D M17_RUNTIME_NO_SEED=1 -D M16_LOCAL_ONLY=0 -D IDF_TARGET=esp32s3 build
+idf.py -B build -D "WKWS_ROOT=$WK" -D M17_RUNTIME_NO_SEED=ON -D M16_LOCAL_ONLY=0 -D M19_VAD_SHADOW=ON -D M19_PCM_REPLAY=OFF -D M19_DIAG_NO_TELEGRAM=OFF -D IDF_TARGET=esp32s3 build
 if($LASTEXITCODE){throw 'Build stopped'}
 python ..\check_images.py
 if($LASTEXITCODE){throw 'Image check stopped'}
 ```
 
-使用本工程 sdkconfig，不用 set-target 重置它。檢查工具讀取 build/flasher_args.json、四份映像、分區表校驗及模型子檔，沒有寫入能力。原建置證據見 [英文基準](../English_Stable/README.md)。這次交接未在乾淨 Windows 重建。若舊版工具在 Windows 遇到路徑問題，先確認 python 指向 IDF 虛擬環境、元件路徑與專案根目錄。不要改模型或分區來繞過錯誤。
+預設 M19_DIAG_NO_TELEGRAM=ON 會禁止出站，M19_VAD_SHADOW 預設亦與展示版不同，不可省略上述旗標。使用本工程 sdkconfig，不用 set-target 重置它。檢查工具讀取 build/flasher_args.json、四份映像、分區表校驗及模型子檔，沒有寫入能力。原建置證據見 [英文基準](../English_Stable/README.md)。這次交接未在乾淨 Windows 重建。若舊版工具在 Windows 遇到路徑問題，先確認 python 指向 IDF 虛擬環境、元件路徑與專案根目錄。不要改模型或分區來繞過錯誤。
 
 下一步看 [設定](../configs/README.md) 及 [首次燒錄](FLASH.md)。

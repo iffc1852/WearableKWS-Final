@@ -19,17 +19,17 @@ codex
 ### 2　重建英文基準
 
 ```text
-只建置 English_Stable/app。先確認根目錄、元件安裝狀況與 dependencies.lock，依 docs/WINDOWS.md 從官方來源取得缺少的相依項目。確認 WKWS_ROOT、IDF_TARGET、M17_RUNTIME_NO_SEED=1 及英文 MN7。使用獨立 build，執行 English_Stable/check_images.py，核對本次 flasher_args.json、分區表、模型索引與實際檔案長度、SHA256。不要用 M19 代替三詞基準。列出差異或第一個錯誤，不能開 COM、讀取私人設定、燒錄或發送。
+只建置 M19 Family20 的 English_Stable/app。先確認根目錄、元件安裝狀況與 dependencies.lock，依 docs/WINDOWS.md 從官方來源取得缺少的相依項目。確認 WKWS_ROOT、IDF_TARGET、M17_RUNTIME_NO_SEED=ON、M19_VAD_SHADOW=ON、M19_PCM_REPLAY=OFF、M19_DIAG_NO_TELEGRAM=OFF 及英文 MN7。使用獨立 build，執行 English_Stable/check_images.py，核對本次 flasher_args.json、分區表、模型索引與實際檔案長度、SHA256。確認 ID 1、2 為 I NEED HELP、CALL MY FAMILY，禁止誤用 English_Backup_M18。列出差異或第一個錯誤，不能開 COM、讀取私人設定、燒錄或發送。
 ```
 
 ### 3　全新板寫入與功能驗收
 
 ```text
-先依 docs/FLASH.md 核對實際埠、晶片、8 MiB、教師指定板的身份、四份映像、實際位址及分區。進 ROM 和備份前先請我確認。非空板停止。列出每個擦寫區間、重置、讀回及首次開機 NVS 影響，等我明確同意才按首次完整流程操作，不能使用 App-only。若需自己的設定，先讓我依 configs/README.md 於私密終端操作，含設定的寫入由我本人執行。不准清除 Flash、猜測路徑、自動回退或重試。先關熱點確認 PSRAM、註冊、60 秒收音與三詞測試。網路會自動通知，另等我確認收件人與誤觸風險後才連線。分別記錄辨識、HTTP 與人工收件。
+先依 docs/FLASH.md 核對實際埠、晶片、8 MiB、教師指定板的身份、四份映像、實際位址及分區。進 ROM 和備份前先請我確認。非空板停止。列出每個擦寫區間、重置、讀回及首次開機 NVS 影響，等我明確同意才按首次完整流程操作，不能使用 App-only。若需自己的設定，先讓我依 configs/README.md 於私密終端操作，含設定的寫入由我本人執行。不准清除 Flash、猜測路徑、自動回退或重試。先關熱點確認 PSRAM、20 詞註冊、60 秒收音與 I NEED HELP、CALL MY FAMILY、HELP 抽測，留意所有 20 詞都能觸發通知。網路會自動通知，另等我確認收件人與誤觸風險後才連線。分別記錄辨識、HTTP 與人工收件。
 ```
 
 ### 4　建立獨立中文實驗
 
 ```text
-依 Chinese_Research/README.md 在全新 lab 複本研究 ESP-SR 2.6.1 中文 MN7 單模型。先驗英文映像備份和配置，核對本地 Kconfig、拼音格式及命令 API。隔離英文固定 G2P，保留 PDM 與 AFE，在副本中關閉網路及通知，準備停止、確認、救命三詞。只做離線建置與容量核對，逐項標示未實測事項。不要更改英文檔、模型分區、NVS 或實機。任何燒錄、覆蓋、重新分區或清除先列影響並取得我本人明確批准。
+依 Chinese_Research/README.md 在全新 lab 複本研究 ESP-SR 2.6.1 中文 MN7 單模型。先驗 M19 Family20 英文映像備份和配置，核對本地 Kconfig、拼音格式及命令 API。隔離英文固定 G2P，保留 PDM 與 AFE，在副本中關閉網路及通知，準備停止、確認、救命三詞。只做離線建置與容量核對，逐項標示未實測事項。不要更改英文檔、模型分區、NVS 或實機。任何燒錄、覆蓋、重新分區或清除先列影響並取得我本人明確批准。
 ```

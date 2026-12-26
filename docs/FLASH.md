@@ -29,7 +29,7 @@ if($LASTEXITCODE){throw 'Inspect security state'}
 |Partition Table|0x008000–0x008FFF|partition_table/partition-table.bin|
 |nvs、phy_init|0x009000–0x00EFFF、0x00F000–0x00FFFF|沒有配套映像，保留|
 |m14o_archive|0x010000–0x10FFFF|保留|
-|mn7_candidate|0x110000–0x30FFFF|wkws_m15_mn7_en.bin，原版擦寫至 0x2D6FFF|
+|mn7_candidate|0x110000–0x30FFFF|wkws_m15_mn7_en.bin，Family20 原映像 1,865,424 bytes，擦寫至 0x2D7FFF|
 |model|0x310000–0x60FFFF|srmodels/srmodels.bin|
 |m17safe|0x610000–0x61FFFF|初期留白，或另行確認後放入教師設定|
 |未配置|0x620000–0x7FFFFF|不使用|
@@ -86,7 +86,8 @@ if($LASTEXITCODE){throw 'Do not boot'}
 ## 5　正常啟動與驗收
 
 1. 核對驗證通過才正常重新上電或使用板卡的 Reset，不按住 BOOT。重新確認 COM。開啟 `python -m serial.tools.miniterm --dtr 0 --rts 0 $Port 115200`，Ctrl+] 離開。USB 重新列舉可能漏掉開機訊息，缺資料不能算通過。
-2. 先離網。查看 WK_M15_BOOT、WK_M15_PSRAM、WK_M15_COMMAND 1/2/3 各 rc=0、WK_M15_READY pdm=1 afe=1 multinet=1。至少 60 秒內 WK_M15_RES 的 captured/fed/fetched 持續增加，queue_drop、dma_ovf、infer_errors 不持續上升，無 WDT 或重啟。
-3. 安靜 30 秒後依序說 STOP、YES、HELP，各一次，間隔 5 秒以上。核對 WK_M15_EVENT 的 command_id、accepted 和額外結果。再各做兩輪，不刪漏判。只記時刻、預期詞、輸出、錯詞、漏判，不錄音。
-4. WITH-CONFIG 需見 WK_M17_RESTORE configured=1。取得教師同意向自己的私人聊天室實際發送後才開熱點。確認 WK_M17_WIFI_GOT_IP dhcp=1、WK_M17_SNTP_SYNC authoritative=1。每詞一次，分別記錄 WK_M18_LIVE_RESULT 的 http=200、message_id_present=1 及手機實收詞與時間。第三筆或非預期通知即關熱點。2 秒冷卻無硬上限，若必須保證上限則保持離線。
-5. 連不上先查 2.4 GHz、密碼與 DHCP，校時失敗查 DNS 及 NTP。HTTPS 失敗勿關閉 TLS 憑證驗證，UNKNOWN 不補送。pop_missing 查是否故意離線；config_rotation_invalid、NVS 錯誤、磁區不符時保留現況。收音異常先比對 AFE 數值及佇列，檢查麥克風排線和供電。若 PSRAM 不為 8 MiB，檢查板型與 Octal 選項。任何寫入失敗均停止，不自動清除、重刷或回退。
+2. 先離網。查看 WK_M15_BOOT、WK_M15_PSRAM、WK_M19_MODE 的 diag_no_telegram=0、pcm_replay=0、vad_shadow=1、filter_enabled=0，WK_M15_COMMAND 的 ID 1～20 各 rc=0，名稱應與 [清單](../English_Stable/COMMAND_LIST.csv) 相同、WK_M15_READY pdm=1 afe=1 multinet=1。至少 60 秒內 WK_M15_RES 的 captured/fed/fetched 持續增加，queue_drop、dma_ovf、infer_errors 不持續上升，無 WDT 或重啟。
+3. 安靜 30 秒後依序說 I NEED HELP、CALL MY FAMILY、HELP，各一次，間隔 5 秒以上。核對 WK_M15_EVENT 的 command_id、accepted 和額外結果。前兩句預期 ID 1、2，單獨 HELP 為 3；注意長句尾端是否誤命中 HELP。抽樣 NEED WATER（4）及 EMERGENCY（12），其餘詞按需要離線測試。只記時刻、預期詞、輸出、錯詞、漏判，不錄音。
+4. WITH-CONFIG 需見 WK_M17_RESTORE configured=1。取得教師同意向自己的私人聊天室實際發送後才開熱點。確認 WK_M17_WIFI_GOT_IP dhcp=1、WK_M17_SNTP_SYNC authoritative=1。僅試前述三個核心詞各一次。所有 20 詞都具通知資格，含不當用語，僅使用本人私人測試 Chat。分別記錄 WK_M18_LIVE_RESULT 的 http=200、message_id_present=1 及手機實收詞與時間。第三筆或非預期通知即關熱點。2 秒冷卻無硬上限，若必須保證上限則保持離線。
+5. 若主機報 Telemetry mismatch，保存 WK_M15_AFE_DIAG 的四個數值及相鄰 WK_M15_RES。缺欄先查 Serial 截斷，非零時核對 gaps、stopped、fault_code 和後續計數。只看到中止訊息無法推斷裝置停止。不要反覆重刷。
+6. 連不上先查 2.4 GHz、密碼與 DHCP，校時失敗查 DNS 及 NTP。HTTPS 失敗勿關閉 TLS 憑證驗證，UNKNOWN 不補送。pop_missing 查是否故意離線；config_rotation_invalid、NVS 錯誤、磁區不符時保留現況。收音異常先比對 AFE 數值及佇列，檢查麥克風排線和供電。若 PSRAM 不為 8 MiB，檢查板型與 Octal 選項。任何寫入失敗均停止，不自動清除、重刷或回退。
