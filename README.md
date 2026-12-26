@@ -1,6 +1,21 @@
-# WearableKWS 在穿戴裝置上辨識英文求助語句
+# WearableKWS｜ESP32-S3 英文語音辨識與 Telegram 通知
 
-自主學習專題 · M19 Family20 結案快照
+**教師用新板重現尚待驗證。** 收音、辨識與 HTTPS 在板上執行，不需學生電腦或帳號。使用 XIAO ESP32S3 Sense、8 MiB Flash 與 8 MiB PSRAM。若沒有倉庫權限，直接使用教師交接 ZIP。
+
+## 教師快速入口
+
+|想做的事|閱讀順序|
+|---|---|
+|在新板重現 STOP、YES、HELP|[英文基準](English_Stable/README.md) → [Windows 建置](docs/WINDOWS.md) → [自行設定](configs/README.md) → [完整燒錄及驗收](docs/FLASH.md)|
+|使用 Codex 協助|[四段教師指令](CODEX_TEACHER_GUIDE.md)|
+|查核原板成績與限制|[版本證據](RELEASE_NOTES.md)|
+|改做中文單語研究|[隔離研究指南](Chinese_Research/README.md)|
+
+新板需要 Bootloader、分區表、App 及模型。連網通知另需教師的設定。**請勿在新板使用下方 M19 既有板更新指南。** 英文重現基準是 M18，M17 留有三詞收件證據，M19 是後期展示成果。
+
+---
+
+## M19 Family20 結案展示
 
 我想知道，一塊只有 8 MiB Flash 的小型開發板，能不能自行聽出求助語句，再透過手機熱點傳送通知？本專題把辨識留在裝置上。即使沒有網路，語音處理仍可在本機執行。通知需要網路及有效設定。說出 CALL MY FAMILY 只會產生文字通知候選，沒有撥號或通報救援功能。
 

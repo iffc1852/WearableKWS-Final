@@ -13,3 +13,8 @@
 **/secrets*
 **/private/
 __pycache__/
+
+Chinese_Research/lab/
+*.nvs
+**/input.csv
+**/WearableKWS-Private/
